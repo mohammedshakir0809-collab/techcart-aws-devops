@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TechCart — AWS E-Commerce Lab</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #0f172a; color: #e2e8f0; }
+    header { background: #1e293b; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
+    h1 { margin: 0; font-size: 20px; color: #38bdf8; }
+    .note { background: #1e3a5f; color: #bae6fd; padding: 8px 24px; font-size: 13px; }
+    .container { max-width: 1000px; margin: 24px auto; padding: 0 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 16px; }
+    .price { font-size: 18px; font-weight: 700; color: #4ade80; margin: 8px 0; }
+    button { background: #0284c7; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    button:hover { background: #0369a1; }
+    .sec { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 16px; margin-top: 20px; }
+    input { padding: 8px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff; margin: 4px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>TechCart — AWS EC2 Store</h1>
+    <div id="userBar">Not logged in</div>
+  </header>
+  <div class="note">Learning Demo Only — No real payments processed. Use fake test data.</div>
+  <div class="container">
+    <div class="sec" id="authBox">
+      <strong>Register / Login</strong>
+      <div class="row">
+        <input id="name" placeholder="Name (for register)" />
+        <input id="email" placeholder="Email" />
+        <input id="password" type="password" placeholder="Password" />
+        <button onclick="register()">Register</button>
+        <button onclick="login()">Login</button>
+      </div>
+      <div id="authMsg" style="margin-top:6px;color:#fbbf24;"></div>
+    </div>
+
+    <h2>Products</h2>
+    <div class="grid" id="products"></div>
+
+    <div class="sec">
+      <strong>Cart (<span id="cartCount">0</span> items)</strong>
+      <div id="cartList" style="margin:8px 0;">Empty</div>
+      <button onclick="placeOrder()">Place Order</button>
+    </div>
+
+    <div class="sec">
+      <strong>My Order History</strong>
+      <div id="ordersList" style="margin-top:8px;">Log in to view your orders.</div>
+    </div>
+  </div>
+  <script>
+    let token = '', cart = [];
+    async function loadProducts() {
+      const res = await fetch('/api/products'); const list = await res.json();
+      document.getElementById('products').innerHTML = list.map(p => `
+        <div class="card">
+          <div style="font-size:12px;color:#94a3b8">${p.category}</div>
+          <h3 style="margin:6px 0">${p.name}</h3>
+          <div class="price">₹${p.price.toLocaleString('en-IN')}</div>
+          <button onclick="addToCart(${p.id}, '${p.name}', ${p.price})">Add to Cart</button>
+        </div>`).join('');
+    }
+    function addToCart(id, name, price) {
+      const ex = cart.find(c => c.productId === id);
+      if (ex) ex.qty++; else cart.push({ productId: id, name, price, qty: 1 });
+      renderCart();
+    }
+    function renderCart() {
+      document.getElementById('cartCount').textContent = cart.reduce((s, c) => s + c.qty, 0);
+      document.getElementById('cartList').innerHTML = cart.length
+        ? cart.map(c => `<div>${c.name} × ${c.qty} = ₹${(c.price * c.qty).toLocaleString('en-IN')}</div>`).join('')
+        : 'Empty';
+    }
+    async function register() {
+      const res = await fetch('/api/register', { method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ name: name.value, email: email.value, password: password.value }) });
+      const d = await res.json();
+      authMsg.textContent = d.message || d.error;
+    }
+    async function login() {
+      const res = await fetch('/api/login', { method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ email: email.value, password: password.value }) });
+      const d = await res.json();
+      if (d.token) {
+        token = d.token;
+        userBar.textContent = `Logged in as ${d.user.name} (${d.user.email})`;
+        authMsg.textContent = 'Login successful!';
+        loadOrders();
+      } else authMsg.textContent = d.error;
+    }
+    async function placeOrder() {
+      if (!token) return alert('First log in pannunga!');
+      const res = await fetch('/api/orders', { method: 'POST', headers: {'Content-Type':'application/json', 'Authorization':'Bearer ' + token},
+        body: JSON.stringify({ items: cart }) });
+      const d = await res.json();
+      if (res.ok) { alert('Order Placed: ' + d.id); cart = []; renderCart(); loadOrders(); }
+      else alert(d.error);
+    }
+    async function loadOrders() {
+      const res = await fetch('/api/orders', { headers: {'Authorization':'Bearer ' + token} });
+      const list = await res.json();
+      ordersList.innerHTML = list.length ? list.map(o => `<div style="margin:6px 0;padding:8px;background:#0f172a;border-radius:6px"><strong>${o.id}</strong> — ₹${o.total.toLocaleString('en-IN')} (${o.status})</div>`).join('') : 'No orders yet.';
+    }
+    loadProducts();
+  </script>
+</body>
+</html>

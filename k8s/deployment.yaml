@@ -1,0 +1,19 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: techcart-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: techcart-api
+  template:
+    metadata:
+      labels:
+        app: techcart-api
+    spec:
+      containers:
+        - name: techcart-api
+          image: 367393357387.dkr.ecr.ap-south-1.amazonaws.com/techcart-api:1.0
+          ports:
+            - containerPort: 5000
